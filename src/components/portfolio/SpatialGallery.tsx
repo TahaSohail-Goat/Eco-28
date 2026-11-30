@@ -28,7 +28,11 @@ import {
   type GalleryTransition,
 } from "../../content/galleryLayouts";
 import { PhotoImage } from "../PhotoImage";
+import { isHandheld } from "../../hooks/handheld";
 import { Arrow } from "../Arrow";
+
+/** Cards kept on each side of the selected one on phones and tablets. */
+const handheldReach = 12;
 
 type CardProps = {
   item: Photo;
@@ -334,7 +338,10 @@ export function SpatialGallery({
       >
         <div className="spatial-camera">
           <div className="spatial-world">
-            {items.map((item, index) => (
+            {items.map((item, index) =>
+              // Phones keep only the cards near the selection: far ones are invisible
+              // in these layouts, yet each would cost a 3D layer and per-frame math.
+              isHandheld && Math.abs(index - active) > handheldReach ? null : (
               <SpatialCard
                 key={item.slug}
                 item={item}
@@ -350,7 +357,8 @@ export function SpatialGallery({
                 transition={transition}
                 onOpen={open}
               />
-            ))}
+              ),
+            )}
           </div>
         </div>
         <div className="spatial-viewport-edge" aria-hidden="true" />

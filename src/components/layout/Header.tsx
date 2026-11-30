@@ -5,6 +5,7 @@ import { site } from "../../content/site";
 import { Arrow } from "../Arrow";
 import { navigation } from "../../content/navigation";
 import { scrollToSection, sectionTop } from "../scroll/anchors";
+import { isHandheld } from "../../hooks/handheld";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 export function Header() {
@@ -32,8 +33,18 @@ export function Header() {
       }
       setActive(current);
     };
+    let waiting = 0;
     const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(update);
+      if (!isHandheld) {
+        if (!frame) frame = requestAnimationFrame(update);
+        return;
+      }
+      // Measuring five sections on every frame competes with a phone's rendering;
+      // the highlighted menu item only needs to catch up a few times a second.
+      if (!waiting) waiting = window.setTimeout(() => {
+        waiting = 0;
+        update();
+      }, 160);
     };
     update();
     window.addEventListener("scroll", schedule, { passive: true });
@@ -41,6 +52,7 @@ export function Header() {
     ScrollTrigger.addEventListener("refresh", schedule);
     return () => {
       cancelAnimationFrame(frame);
+      clearTimeout(waiting);
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
       ScrollTrigger.removeEventListener("refresh", schedule);

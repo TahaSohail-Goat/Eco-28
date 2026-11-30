@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useGLTF } from "@react-three/drei/core/Gltf";
 import { Box3, Color, Group, Light, Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Vector3 } from "three";
-import { liteSurface } from "./ResidenceMaterials";
+import { liteSurface, phoneSurface } from "./ResidenceMaterials";
 import { liteResidence } from "./residenceQuality";
 
 export type ResidenceAsset = { object: Group; size: Vector3 };
@@ -44,7 +44,9 @@ export function useResidenceAssets() {
             }
           }
           if(liteResidence)liteSurface(material);
-          return material;
+          const shipped=phoneSurface(material);
+          if(shipped!==material){owned.delete(material);owned.add(shipped);clones.set(source,shipped);}
+          return shipped;
         };
         node.material=Array.isArray(node.material)?node.material.map(prepare):prepare(node.material);
       });

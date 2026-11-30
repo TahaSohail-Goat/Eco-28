@@ -26,6 +26,7 @@ import "./styles/spatial-gallery.css";
 import "./styles/residence.css";
 import "./styles/contact-footer.css";
 import "./styles/minimal-cleanup.css";
+import "./styles/handheld.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

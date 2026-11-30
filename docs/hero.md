@@ -38,6 +38,21 @@ The scene renders on demand. Canvas DPR is capped at 1.25; shadow maps are 1024p
 
 Reduced motion, Save-Data, 2G connections, devices reporting at most 2 GB of memory, viewport height of 500px or less, initialization failure, and WebGL context loss show the same-house poster with ordinary content and navigation. The hero scene starts loading immediately on a normal opening, and waits until the hero is visited for deep links. No video or image-sequence fallback is shipped.
 
+## Phones and tablets
+
+Devices whose primary input is touch (`(hover: none) and (pointer: coarse)`, see `src/hooks/handheld.ts`) use `HandheldHero.tsx` instead of the pinned GSAP sequence. Laptops never take this path.
+
+- CSS sticky positioning holds the stage; there is no ScrollTrigger pin, so address-bar resizes cannot stall the camera.
+- The renderer's own demand loop eases the camera toward the scroll position (speed-limited). Nothing renders while idle or off screen.
+- Geometry is merged across storeys, the canvas stays within about 1.6 million pixels, and it is not re-measured on scroll.
+- Quality targets 60 fps (`src/components/three/framePacing.ts`): slow devices step down from 1.5x to 1x resolution, then move between fixed viewpoints. A frame-rate cap that resolution cannot beat restores the sharpest level.
+- Physical materials are swapped for the standard shader, which looks the same with sheen and clearcoat off.
+- Reduced motion, Save-Data, 2G, low memory, short landscape screens and WebGL failure show the poster plus still pictures from `public/media/residence-stills/`. Recapture them if the design changes.
+- Other entrances run once in CSS (`src/hooks/enterOnScreen.ts`, `src/styles/handheld.css`). Keep new scroll effects off this path unless they run on the compositor.
+- The portfolio gallery mounts only the cards near the selection.
+
+Avoid per-frame DOM writes on this path: on this long page each one costs a phone a layer-sorting pass.
+
 ## Maintenance
 
 Keep camera positions and callout anchors aligned with the actual openings and floor heights. Replace geometry and camera configuration together when adopting an approved client model. Keep metre-scale coordinates and optimize texture sizes, meshes, and lighting before delivery.

@@ -16,11 +16,13 @@ const pi = Math.PI;
  */
 export type Residence = { root: Group; dispose: () => void };
 /** A generator: callers advance it in small slices so building never blocks a frame for long. */
-export function* buildResidence(m: Palette, library: ResidenceLibrary): Generator<void, Residence> {
+export function* buildResidence(m: Palette, library: ResidenceLibrary, compact = false): Generator<void, Residence> {
   const palette={...m};
   const root=new Group(); root.name="The Residence — original four-storey concept";
   const batches = new Map<string, BufferGeometry[]>();
   let zone="site";
+  // Compact batches ignore storeys, trading floor culling for fewer draw calls.
+  const group=()=>compact?"all":zone;
   const add = (geometry: BufferGeometry, material: string, p: Tuple3, rotation: Tuple3=[0,0,0]) => {
     const matrix=new Matrix4(); const q=new Quaternion().setFromEuler(new Euler(...rotation));
     matrix.compose(new Vector3(...p),q,new Vector3(1,1,1));
@@ -41,7 +43,7 @@ export function* buildResidence(m: Palette, library: ResidenceLibrary): Generato
     }
     // Rounded primitives have extra UV channels on some Three versions.
     for (const key of Object.keys(g.attributes)) if(!["position","normal","uv"].includes(key)) g.deleteAttribute(key);
-    const key=`${zone}:${material}`;
+    const key=`${group()}:${material}`;
     if(!batches.has(key)) batches.set(key,[]);
     batches.get(key)!.push(g);
   };
@@ -72,7 +74,7 @@ export function* buildResidence(m: Palette, library: ResidenceLibrary): Generato
       geometry.applyMatrix4(node.matrixWorld);
       const key=`asset_${name}_${material.uuid}_${geometry.index?"indexed":"expanded"}_${Object.keys(geometry.attributes).sort().join("_")}`;
       palette[key]=material;
-      const batch=`${zone}:${key}`;
+      const batch=`${group()}:${key}`;
       if(!batches.has(batch))batches.set(batch,[]);
       batches.get(batch)!.push(geometry);
     });

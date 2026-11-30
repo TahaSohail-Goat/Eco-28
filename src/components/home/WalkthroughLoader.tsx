@@ -48,10 +48,19 @@ export function WalkthroughLoader({
   assets,
   ready,
   onDone,
+  onExit,
+  label = "Preparing the walkthrough",
+  light = false,
 }: {
   assets: RefObject<number | null>;
   ready: boolean;
   onDone: () => void;
+  /** Fires as the fade-out starts, so the page behind can begin to enter. */
+  onExit?: () => void;
+  label?: string;
+  /** Phones and tablets: no per-frame writes (each costs a long page a whole
+   * repaint pass) and no percentage; CSS fills the bar. */
+  light?: boolean;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const readyRef = useRef(ready);
@@ -65,6 +74,33 @@ export function WalkthroughLoader({
     const bar = node.querySelector<HTMLElement>(".wl-bar span")!;
     const status = node.querySelector<HTMLElement>(".wl-status")!;
     const floors = Array.from(node.querySelectorAll<HTMLElement>("[data-floor]"));
+    const showStage = (index: number) => {
+      status.textContent = stages[index].text;
+      status.animate(
+        [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }],
+        { duration: 600, easing: "cubic-bezier(.16,1,.3,1)" },
+      );
+    };
+    if (light) {
+      // A handful of timed steps; everything in between runs on the compositor.
+      const timers = floors.map((floor, i) =>
+        window.setTimeout(() => {
+          floor.toggleAttribute("data-on", true);
+          if (i > 0) showStage(i);
+        }, MIN_DURATION * (0.1 + i * 0.16)),
+      );
+      const finish = () => {
+        if (!readyRef.current) {
+          timers.push(window.setTimeout(finish, 150));
+          return;
+        }
+        node.dataset.state = "done";
+        onExit?.();
+        timers.push(window.setTimeout(onDone, 1000));
+      };
+      timers.push(window.setTimeout(finish, MIN_DURATION));
+      return () => timers.forEach(clearTimeout);
+    }
     // rAF timestamps can precede this effect, so the clock starts on the first frame.
     let start = 0, last = 0, shown = 0, assetsDone = 0, stage = 0, built = -1, frame = 0, timer = 0;
     const tick = (now: number) => {
@@ -92,11 +128,7 @@ export function WalkthroughLoader({
       const nextStage = stages.reduce((found, s, i) => (shown >= s.at ? i : found), 0);
       if (nextStage !== stage) {
         stage = nextStage;
-        status.textContent = stages[stage].text;
-        status.animate(
-          [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }],
-          { duration: 600, easing: "cubic-bezier(.16,1,.3,1)" },
-        );
+        showStage(stage);
       }
       const nextBuilt = floorThresholds.filter((threshold) => shown >= threshold).length;
       if (nextBuilt !== built) {
@@ -106,6 +138,7 @@ export function WalkthroughLoader({
       if (shown === 1) {
         timer = window.setTimeout(() => {
           node.dataset.state = "done";
+          onExit?.();
           timer = window.setTimeout(onDone, 1000);
         }, 450);
         return;
@@ -117,10 +150,10 @@ export function WalkthroughLoader({
       cancelAnimationFrame(frame);
       clearTimeout(timer);
     };
-  }, [assets, onDone]);
+  }, [assets, onDone, onExit, light]);
 
   return (
-    <div ref={root} className="walkthrough-loader">
+    <div ref={root} className="walkthrough-loader" data-light={light || undefined}>
       <div className="wl-panel">
         <div className="wl-stage" aria-hidden="true">
           <i className="wl-h wl-ground" style={box({ x: 12, y: 182, w: 236 })} />
@@ -142,7 +175,7 @@ export function WalkthroughLoader({
           <i className="wl-scan" />
         </div>
         <div className="wl-meta">
-          <p className="wl-eyebrow">Preparing the walkthrough</p>
+          <p className="wl-eyebrow">{label}</p>
           <p className="wl-figure">
             <span className="wl-percent">0</span>
             <em>%</em>

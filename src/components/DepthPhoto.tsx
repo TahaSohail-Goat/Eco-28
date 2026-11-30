@@ -17,6 +17,8 @@ import { PhotoImage } from "./PhotoImage";
 import { CanvasBoundary } from "./three/CanvasBoundary";
 import { canUseVisionThree } from "./three/visionCapabilities";
 import { useMotionPreference } from "../hooks/useMotionPreference";
+import { isHandheld } from "../hooks/handheld";
+import { enterOnScreen } from "../hooks/enterOnScreen";
 
 const ExteriorPerspectiveCanvas = lazy(
   () => import("./three/ExteriorPerspectiveCanvas"),
@@ -54,6 +56,7 @@ export function DepthPhoto({
   const rotateX = useSpring(x, { stiffness: 100, damping: 24 });
   const rotateY = useSpring(y, { stiffness: 100, damping: 24 });
   useLayoutEffect(() => {
+    if (isHandheld) return enterOnScreen([ref.current!], "zoom");
     const mm = gsap.matchMedia();
     mm.add(
       {

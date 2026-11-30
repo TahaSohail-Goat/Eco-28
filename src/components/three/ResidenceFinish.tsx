@@ -1,6 +1,7 @@
 import { useEffect, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Mesh, Texture } from "three";
+import { isHandheld } from "../../hooks/handheld";
 
 /** Compile the scene before revealing it and render only when requested. */
 export function ResidenceFinish({prepared,onFailure}:{prepared:RefObject<boolean>;onFailure:()=>void}) {
@@ -58,8 +59,10 @@ export function ResidenceFinish({prepared,onFailure}:{prepared:RefObject<boolean
     if(!prepared.current)return;
     gl.info.autoReset=false;gl.info.reset();
     gl.render(scene,camera);
-    gl.domElement.dataset.calls=String(gl.info.render.calls);
-    gl.domElement.dataset.triangles=String(gl.info.render.triangles);
+    if(!isHandheld) {
+      gl.domElement.dataset.calls=String(gl.info.render.calls);
+      gl.domElement.dataset.triangles=String(gl.info.render.triangles);
+    }
   },1);
   return null;
 }

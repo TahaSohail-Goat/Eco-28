@@ -14,6 +14,8 @@ import { photo } from "../../content/media";
 import { materialStudies } from "../../content/materials";
 import { PhotoImage } from "../PhotoImage";
 import { CinematicHeading } from "../type/CinematicHeading";
+import { isHandheld } from "../../hooks/handheld";
+import { enterOnScreen } from "../../hooks/enterOnScreen";
 import { Arrow } from "../Arrow";
 import { CanvasBoundary } from "../three/CanvasBoundary";
 
@@ -75,6 +77,7 @@ export function MaterialsScene() {
   }, [immersive, loadCanvas]);
   useLayoutEffect(() => {
     if (!immersive) {
+      if (isHandheld) return enterOnScreen(root.current!.querySelectorAll<HTMLElement>(".material-photo"), "lift");
       const mm = gsap.matchMedia();
       mm.add(
         "(prefers-reduced-motion: no-preference)",

@@ -21,6 +21,9 @@ import { heroWalkthrough } from "../../content/heroWalkthrough";
 import { ResidenceOverlay } from "./ResidenceOverlay";
 import { WalkthroughLoader } from "./WalkthroughLoader";
 import { sectionId } from "../scroll/anchors";
+import { canAnimate } from "./heroSupport";
+import { HandheldHero } from "./HandheldHero";
+import { isHandheld } from "../../hooks/handheld";
 
 const HeroWalkthroughCanvas = lazy(() => import("../three/HeroWalkthroughCanvas"));
 
@@ -32,21 +35,14 @@ const mediaEvents = gsap as typeof gsap & {
   addEventListener(event: MediaEvent, callback: () => void): void;
   removeEventListener(event: MediaEvent, callback: () => void): void;
 };
-function canAnimate() {
-  const device = navigator as Navigator & {
-    deviceMemory?: number;
-    connection?: { saveData?: boolean; effectiveType?: string };
-  };
-  return (
-    !device.connection?.saveData &&
-    !["slow-2g", "2g"].includes(device.connection?.effectiveType ?? "") &&
-    (device.deviceMemory === undefined || device.deviceMemory > 2) &&
-    !matchMedia("(prefers-reduced-motion: reduce), (max-height: 500px)").matches
-  );
+
+/** Phones and tablets get their own tour: no scroll-locking script, one render loop. */
+export function HeroScene() {
+  return isHandheld ? <HandheldHero /> : <PinnedHero />;
 }
 
 /** One document pin carries the residence into the editorial chapter. */
-export function HeroScene() {
+function PinnedHero() {
   const root = useRef<HTMLDivElement>(null);
   const progress = useRef(0);
   const sceneRedraw = useRef<(() => void) | null>(null);

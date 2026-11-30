@@ -11,7 +11,9 @@ import { buildResidence, type Residence } from "./ResidenceModel";
 import { residenceMaterials, residenceTextureUrls } from "./ResidenceMaterials";
 import { residenceAssetUrls, useResidenceAssets } from "./ResidenceAssets";
 import { liteResidence } from "./residenceQuality";
+import { isHandheld } from "../../hooks/handheld";
 import { ResidenceFinish } from "./ResidenceFinish";
+import { nextQuality } from "./framePacing";
 
 type Props = {
   progress: RefObject<number>;
@@ -20,12 +22,19 @@ type Props = {
   onReady: () => void;
   onFailure: () => void;
   onProgress?: (fraction: number) => void;
+  /** Phones and tablets: eases `progress` before each frame; true means "still moving". */
+  follow?: (delta: number) => boolean;
+  /** The device is too slow even at the lowest resolution. */
+  onStruggle?: () => void;
 };
 const smooth = (p: number) => { const x=MathUtils.clamp(p,0,1);return x*x*(3-2*x); };
 const reducedMotion=typeof window!=="undefined"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
 const sky=`/media/residence-realism${liteResidence?"/lite":""}/garden-sky.hdr`;
 // Phones start sharp (antialiased, up to 1.5x) and step down only if frames run slow.
-const liteDpr=typeof window!=="undefined"?Math.max(1,Math.min(1.5,window.devicePixelRatio||1)):1;
+// Phones and tablets also stay within a pixel budget, so a large tablet never
+// shades more of them than a laptop does.
+const pixelBudget=isHandheld?Math.sqrt(1.6e6/Math.max(1,window.innerWidth*window.innerHeight)):1.5;
+const liteDpr=typeof window!=="undefined"?Math.max(1,Math.min(1.5,pixelBudget,window.devicePixelRatio||1)):1;
 // Resolution never drops below 1x: lower looks smeared on dense phone screens.
 const liteLevels=[...new Set([liteDpr,1.25,1].filter(level=>level<=liteDpr))];
 // Report download progress before the preloads below start. Totals grow as
@@ -41,7 +50,7 @@ useGLTF.preload(residenceAssetUrls);
 useTexture.preload(residenceTextureUrls);
 useEnvironment.preload({files:sky});
 RectAreaLightUniformsLib.init();
-function Walkthrough({progress,redraw,overlay,onReady,onFailure}:Props) {
+function Walkthrough({progress,redraw,overlay,onReady,onFailure,follow,onStruggle}:Props) {
   const { camera,gl,invalidate,size }=useThree();
   const mobile=size.width<768;
   const sliding=useRef<Group>(null);
@@ -51,11 +60,12 @@ function Walkthrough({progress,redraw,overlay,onReady,onFailure}:Props) {
   const point=useMemo(()=>new Vector3(),[]);
   const assets=useResidenceAssets();
   const maps=useTexture(residenceTextureUrls);
-  const surfaces=useMemo(()=>residenceMaterials(maps,Math.min(8,gl.capabilities.getMaxAnisotropy()),liteResidence),[maps,gl]);
+  const surfaces=useMemo(()=>residenceMaterials(maps,Math.min(isHandheld?4:8,gl.capabilities.getMaxAnisotropy()),liteResidence),[maps,gl]);
   const [residence,setResidence]=useState<Residence|null>(null);
   // Build in ~8ms slices across frames so the page and its loader keep animating.
   useEffect(()=>{
-    const steps=buildResidence(surfaces.materials,assets.library);
+    // Handhelds merge across storeys: far fewer draw calls for the phone's CPU to submit.
+    const steps=buildResidence(surfaces.materials,assets.library,isHandheld);
     let frame=0,built:Residence|null=null;
     const run=()=>{
       const budget=performance.now()+8;
@@ -85,16 +95,22 @@ function Walkthrough({progress,redraw,overlay,onReady,onFailure}:Props) {
     return ()=>window.removeEventListener("pointermove",move);
   },[pointerGoal,invalidate]);
   const setDpr=useThree(state=>state.setDpr);
-  const pace=useMemo(()=>({last:0,gaps:[] as number[],level:0,before:0,locked:false}),[]);
+  const pace=useMemo(()=>({last:0,gaps:[] as number[],level:0,before:0,locked:false,chained:false,struggled:false,top:0}),[]);
   useFrame((_,delta)=>{
+    const moving=follow?.(delta)??false;
     if(liteResidence&&introStart.current) {
       // Renders while scrolling or gliding reveal the GPU's real pace; the median
       // ignores idle pauses and the first moments after the reveal are skipped.
       const now=performance.now(),gap=now-pace.last;pace.last=now;
-      if(gap<1000&&now-introStart.current>1500)pace.gaps.push(gap);
+      // With the follow loop only back-to-back frames count: waits between swipes are not slowness.
+      if((!follow||pace.chained)&&gap<1000&&now-introStart.current>1500)pace.gaps.push(gap);
       if(pace.gaps.length>=20) {
         const median=pace.gaps.sort((a,b)=>a-b)[10];pace.gaps.length=0;
-        if(pace.before) {
+        if(follow) {
+          const change=nextQuality(pace,median,liteLevels.length-1);
+          if(change==="stepped")onStruggle?.();
+          else if(change!==null)setDpr(liteLevels[change]);
+        } else if(pace.before) {
           // A step that didn't speed frames up (e.g. a browser 30fps cap) is undone.
           if(median>=pace.before*.85){pace.level--;setDpr(liteLevels[pace.level]);pace.locked=true;}
           pace.before=0;
@@ -112,23 +128,29 @@ function Walkthrough({progress,redraw,overlay,onReady,onFailure}:Props) {
     // Opening only: an establishing glide from a wider orbit, then pointer parallax.
     const opening=1-smooth(p/.05);
     const intro=introStart.current?Math.min(1,(performance.now()-introStart.current)/2800):0;
-    const away=(1-(1-(1-intro)**3)*(introStart.current?1:0))*opening*(reducedMotion?0:1);
-    const follow=Math.min(1,Math.min(delta,.05)*4);
-    pointerNow.x+=(pointerGoal.x-pointerNow.x)*follow;pointerNow.y+=(pointerGoal.y-pointerNow.y)*follow;
+    // Handhelds enter with a compositor move on the canvas instead of rendering a glide.
+    const away=(1-(1-(1-intro)**3)*(introStart.current?1:0))*opening*(reducedMotion||follow?0:1);
+    const pointerEase=Math.min(1,Math.min(delta,.05)*4);
+    pointerNow.x+=(pointerGoal.x-pointerNow.x)*pointerEase;pointerNow.y+=(pointerGoal.y-pointerNow.y)*pointerEase;
     const yaw=away*.42+pointerNow.x*.07*opening, dolly=1+away*.22;
     const dx=pose.position[0]-pose.target[0], dz=pose.position[2]-pose.target[2];
     pose.position=[pose.target[0]+(dx*Math.cos(yaw)-dz*Math.sin(yaw))*dolly,
       pose.target[1]+(pose.position[1]-pose.target[1])*dolly+away*4.5-pointerNow.y*.9*opening,
       pose.target[2]+(dx*Math.sin(yaw)+dz*Math.cos(yaw))*dolly];
     const settling=Math.abs(pointerGoal.x-pointerNow.x)+Math.abs(pointerGoal.y-pointerNow.y)>.001;
-    if(opening>0&&((introStart.current&&intro<1)||settling))invalidate();
+    if(opening>0&&((introStart.current&&intro<1&&!follow)||settling))invalidate();
     const c=camera as PerspectiveCamera;
     c.position.fromArray(pose.position);c.lookAt(...pose.target);
     c.fov=pose.fov+(mobile?14-4*exterior:0);c.updateProjectionMatrix();c.updateMatrixWorld();
     if(sliding.current) sliding.current.position.x=-2.9*smooth((p-.145)/.052);
-    const data=gl.domElement.dataset;
-    data.camera=c.position.toArray().map(v=>v.toFixed(3)).join(",");
-    data.progress=p.toFixed(4);
+    // Test hooks. Skipped on handhelds, where per-frame DOM writes are not free.
+    if(!follow) {
+      const data=gl.domElement.dataset;
+      data.camera=c.position.toArray().map(v=>v.toFixed(3)).join(",");
+      data.progress=p.toFixed(4);
+    }
+    pace.chained=moving;
+    if(moving)invalidate();
     const hud=overlay.current;
     if(hud) {
       const chapter=chapterAt(p), index=residenceChapters.indexOf(chapter);
@@ -212,7 +234,10 @@ export default function HeroWalkthroughCanvas(props:Props) {
   },[onProgress]);
   return <Canvas camera={{position:cameraBeats[0].position,fov:43,near:.06,far:1000}}
     frameloop="demand" shadows dpr={liteResidence?liteDpr:[1,1.25]}
-    gl={{antialias:true,alpha:false,powerPreference:"high-performance"}}
+    // By default the canvas is re-measured, and redrawn, on every page scroll.
+    // offsetSize ignores the intro's CSS scale, which would otherwise be baked in.
+    resize={isHandheld?{scroll:false,offsetSize:true}:undefined}
+    gl={{antialias:true,alpha:false,stencil:!isHandheld,powerPreference:"high-performance"}}
     // The shadow map renders once, so phones only pay a hard-edged lookup per pixel.
     onCreated={({gl})=>{gl.toneMapping=AgXToneMapping;gl.toneMappingExposure=1.05;gl.shadowMap.type=liteResidence?PCFShadowMap:PCFSoftShadowMap;}}>
     <Walkthrough {...props}/>

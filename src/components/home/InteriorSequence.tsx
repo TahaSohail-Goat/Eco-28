@@ -5,6 +5,8 @@ import { photo } from "../../content/media";
 import { PhotoImage } from "../PhotoImage";
 import { Arrow } from "../Arrow";
 import { CinematicHeading } from "../type/CinematicHeading";
+import { isHandheld } from "../../hooks/handheld";
+import { enterOnScreen } from "../../hooks/enterOnScreen";
 export const interiorScenes = [
   {
     slug: "interior-dining-living",
@@ -34,6 +36,7 @@ export const interiorScenes = [
 export function InteriorSequence() {
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
+    if (isHandheld) return enterOnScreen(ref.current!.querySelectorAll<HTMLElement>(".interior-slide"), "rise");
     const mm = gsap.matchMedia();
     mm.add(
       "(min-width: 768px) and (min-height: 651px) and (prefers-reduced-motion: no-preference)",
