@@ -19,7 +19,9 @@ export function Header() {
   useEffect(() => { setOpen(false); }, [location]);
 
   useEffect(() => {
+    let frame = 0;
     const update = () => {
+      frame = 0;
       setScrolled(window.scrollY > 24);
       let current = "";
       for (const item of navigation) {
@@ -30,21 +32,15 @@ export function Header() {
       }
       setActive(current);
     };
-    let waiting = 0;
     const schedule = () => {
-      // Measuring five sections on every frame competes with a phone's rendering;
-      // the highlighted menu item only needs to catch up a few times a second.
-      if (!waiting) waiting = window.setTimeout(() => {
-        waiting = 0;
-        update();
-      }, 160);
+      if (!frame) frame = requestAnimationFrame(update);
     };
     update();
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
     ScrollTrigger.addEventListener("refresh", schedule);
     return () => {
-      clearTimeout(waiting);
+      cancelAnimationFrame(frame);
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
       ScrollTrigger.removeEventListener("refresh", schedule);
@@ -118,7 +114,7 @@ export function Header() {
               onClick={() => navigate(item.id)}>{item.label}</Link>
           ))}
         </nav>
-        <Link to="/#contact" className="header-inquiry" aria-label="Contact Us about an eco28 project"
+        <Link to="/#contact" className="header-inquiry" aria-label="Contact eco28 about a project"
           aria-current={active === "contact" ? "location" : undefined} onClick={() => navigate("contact")}>
           Contact Us <span><Arrow diagonal /></span>
         </Link>

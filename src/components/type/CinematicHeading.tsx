@@ -1,8 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { lightweightMotion } from "../../hooks/graphicsBudget";
-import { enterOnScreen } from "../../hooks/enterOnScreen";
 
 gsap.registerPlugin(ScrollTrigger);
 type Line = { text: string; italic?: boolean };
@@ -24,11 +22,6 @@ export function CinematicHeading({
   const ref = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     if (!animate) return;
-    if (lightweightMotion) {
-      const heading = ref.current!;
-      heading.querySelectorAll<HTMLElement>(".cinematic-word").forEach((word, i) => word.style.setProperty("--word", String(i)));
-      return enterOnScreen([heading], "words");
-    }
     const mm = gsap.matchMedia();
     mm.add(
       "(prefers-reduced-motion: no-preference)",

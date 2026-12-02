@@ -15,7 +15,6 @@ import "./styles/responsive.css";
 import "./styles/navigation.css";
 import "./styles/housing-study.css";
 import "./styles/hero.css";
-import "./styles/walkthrough-loader.css";
 import "./styles/cinematic.css";
 import "./styles/vision-depth.css";
 import "./styles/materials-depth.css";
@@ -26,8 +25,6 @@ import "./styles/spatial-gallery.css";
 import "./styles/residence.css";
 import "./styles/contact-footer.css";
 import "./styles/minimal-cleanup.css";
-import "./styles/handheld.css";
-import "./styles/performance.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

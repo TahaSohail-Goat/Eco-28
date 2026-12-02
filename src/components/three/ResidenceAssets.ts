@@ -1,20 +1,16 @@
 import { useMemo } from "react";
 import { useGLTF } from "@react-three/drei/core/Gltf";
 import { Box3, Color, Group, Light, Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Vector3 } from "three";
-import { liteSurface, phoneSurface } from "./ResidenceMaterials";
-import { liteResidence } from "./residenceQuality";
 
 export type ResidenceAsset = { object: Group; size: Vector3 };
 export type ResidenceLibrary = Record<"sofa"|"chair"|"plant"|"accent"|"tree"|"dining",ResidenceAsset>;
 const keys=["sofa","chair","plant","accent","tree","dining"] as const;
 const models=["sofa","mid_century_lounge_chair","potted_plant_01","potted_plant_04","island_tree_02","dining_chair_02"];
-// Garden trees are only ever seen from a distance, so every device uses the lite tree.
-const lite=(name:string)=>name!=="sofa"&&(liteResidence||name==="island_tree_02");
-export const residenceAssetUrls=models.map(name=>`/media/residence-realism/${name}${lite(name)?"-lite":""}/scene.gltf`);
+const urls=models.map(name=>`/media/residence-realism/${name}/scene.gltf`);
 
 /** Authored geometry and baked material occlusion, reused across the same house. */
 export function useResidenceAssets() {
-  const loaded=useGLTF(residenceAssetUrls);
+  const loaded=useGLTF(urls);
   return useMemo(()=>{
     const owned=new Set<Material>();
     const library={} as ResidenceLibrary;
@@ -43,10 +39,7 @@ export function useResidenceAssets() {
               }
             }
           }
-          if(liteResidence)liteSurface(material);
-          const shipped=phoneSurface(material);
-          if(shipped!==material){owned.delete(material);owned.add(shipped);clones.set(source,shipped);}
-          return shipped;
+          return material;
         };
         node.material=Array.isArray(node.material)?node.material.map(prepare):prepare(node.material);
       });

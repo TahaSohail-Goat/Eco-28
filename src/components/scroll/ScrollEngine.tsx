@@ -5,9 +5,6 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { scrollToSection, sectionId, sectionScrollPosition } from "./anchors";
 
 gsap.registerPlugin(ScrollTrigger);
-// Mobile browser chrome changes visual height during a swipe. Refreshing pins
-// for each such change interrupts the journey; true orientation changes still refresh.
-ScrollTrigger.config({ ignoreMobileResize: true });
 export function ScrollEngine() {
   const { pathname, hash } = useLocation();
   useEffect(() => {

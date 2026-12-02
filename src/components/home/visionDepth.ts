@@ -1,5 +1,4 @@
 import gsap from "gsap";
-import { lightweightMotion } from "../../hooks/graphicsBudget";
 
 /** Appends a 3D editorial sequence to its owner's timeline; never creates a pin. */
 export function addVisionDepth(
@@ -32,20 +31,6 @@ export function addVisionDepth(
   const paths = drawing.querySelectorAll(".vision-drafting-line");
   const at = (phase: number) => start + duration * phase;
   const span = (phase: number) => duration * phase;
-
-  if (lightweightMotion) {
-    // A translated opaque panel reveals the same editorial chapter using a
-    // composited rectangle, without repainting a full-screen clip mask or SVG.
-    gsap.set(panel, { clipPath: "none", yPercent: 100 });
-    gsap.set(mask, { clipPath: "none" });
-    timeline
-      .to(panel, { yPercent: 0, duration: span(0.26) }, at(0))
-      .fromTo(heading, { yPercent: 110 }, { yPercent: 0, duration: span(0.37), stagger: span(0.055), ease: "power3.out" }, at(0.18))
-      .fromTo(kicker, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: span(0.18) }, at(0.13))
-      .fromTo(photo, { opacity: 0, y: 18, scale: 0.97 }, { opacity: 1, y: 0, scale: 1, duration: span(0.5), ease: "power2.out" }, at(0.18))
-      .fromTo(copy, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: span(0.3), ease: "power2.out" }, at(0.55));
-    return;
-  }
 
   gsap.set(panel, { clipPath: "inset(100% 0% 0% 0%)" });
   gsap.set(stage, {

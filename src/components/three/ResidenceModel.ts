@@ -14,21 +14,15 @@ const pi = Math.PI;
 /** Batch geometry by material AND storey, retaining camera culling across floors.
  * Slabs are built around a real stair opening; there is no animated wall removal.
  */
-export type Residence = { root: Group; dispose: () => void };
-/** A generator: callers advance it in small slices so building never blocks a frame for long. */
-export function* buildResidence(m: Palette, library: ResidenceLibrary, compact = false): Generator<void, Residence> {
+export function buildResidence(m: Palette, library: ResidenceLibrary) {
   const palette={...m};
   const root=new Group(); root.name="The Residence — original four-storey concept";
   const batches = new Map<string, BufferGeometry[]>();
   let zone="site";
-  // Compact batches ignore storeys, trading floor culling for fewer draw calls.
-  const group=()=>compact?"all":zone;
   const add = (geometry: BufferGeometry, material: string, p: Tuple3, rotation: Tuple3=[0,0,0]) => {
     const matrix=new Matrix4(); const q=new Quaternion().setFromEuler(new Euler(...rotation));
     matrix.compose(new Vector3(...p),q,new Vector3(1,1,1));
-    // Indexed batches keep shared vertices: far less to build, upload and shade.
-    const g=geometry.clone();
-    if(!g.index)g.setIndex([...Array(g.getAttribute("position").count).keys()]);
+    const g=geometry.index ? geometry.toNonIndexed() : geometry.clone();
     geometry.dispose(); g.applyMatrix4(matrix);
     // Architectural maps retain a real-world texel density across differently sized parts.
     if(!["art","glow"].includes(material)) {
@@ -43,7 +37,7 @@ export function* buildResidence(m: Palette, library: ResidenceLibrary, compact =
     }
     // Rounded primitives have extra UV channels on some Three versions.
     for (const key of Object.keys(g.attributes)) if(!["position","normal","uv"].includes(key)) g.deleteAttribute(key);
-    const key=`${group()}:${material}`;
+    const key=`${zone}:${material}`;
     if(!batches.has(key)) batches.set(key,[]);
     batches.get(key)!.push(g);
   };
@@ -74,7 +68,7 @@ export function* buildResidence(m: Palette, library: ResidenceLibrary, compact =
       geometry.applyMatrix4(node.matrixWorld);
       const key=`asset_${name}_${material.uuid}_${geometry.index?"indexed":"expanded"}_${Object.keys(geometry.attributes).sort().join("_")}`;
       palette[key]=material;
-      const batch=`${group()}:${key}`;
+      const batch=`${zone}:${key}`;
       if(!batches.has(batch))batches.set(batch,[]);
       batches.get(batch)!.push(geometry);
     });
@@ -173,7 +167,6 @@ export function* buildResidence(m: Palette, library: ResidenceLibrary, compact =
     const factor=(5.8+(i%2)*.7)/library.tree.size.y;
     place("tree",[x,-.05,z],[factor,factor,factor],i*1.71);
   });
-  yield;
   // A defined garden boundary replaces the bare, infinite brown field.
   box([-18,1,-1],[.3,2,33],"plaster");box([18,1,-1],[.3,2,33],"plaster");
   box([0,1,-18],[36,2,.3],"plaster");
@@ -185,7 +178,6 @@ export function* buildResidence(m: Palette, library: ResidenceLibrary, compact =
   });
 
   for(let floor=0;floor<4;floor++) {
-    yield;
     zone=`level-${floor}`;
     const y=floor*3.5;
     // Floor plate split around the genuine 3.9m x 6m open stairwell.
@@ -257,7 +249,6 @@ export function* buildResidence(m: Palette, library: ResidenceLibrary, compact =
       rod([-4.22,y+.02,2.45],[-4.22,y+1.7,-2.45],.065,"dark");
       rod([-2.12,y+1.77,-2.45],[-2.12,y+3.45,2.45],.065,"dark");
     }
-    yield;
     pot(6,y,4.7,1.2);
     // A sculptural light floats inside each double-flight stair volume.
     pendant(-3.2,y+2.85,-.2,.35);
@@ -347,7 +338,6 @@ export function* buildResidence(m: Palette, library: ResidenceLibrary, compact =
       pot(6,y,1.3,1.2);
     }
   }
-  yield;
   zone="crown";
   // Flat roof ends the third storey; skylight over the connecting stair.
   box([3,13.95,-2.45],[8.3,.25,6.5],"stone");
@@ -358,7 +348,6 @@ export function* buildResidence(m: Palette, library: ResidenceLibrary, compact =
   box([-5.8,13.96,3],[2.4,.28,5.4],"stone");
 
   for(const [key,geometries] of batches) {
-    yield;
     const name=key.split(":")[1];
     const merged=mergeGeometries(geometries,false)!;
     const mesh=new Mesh(merged,palette[name]); mesh.name=key;

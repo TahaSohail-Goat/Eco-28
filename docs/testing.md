@@ -17,16 +17,6 @@ The expected preview origin is `http://127.0.0.1:4173`. Most browser checks inte
 
 ## Browser checks
 
-For the current production image-based residence tour, run:
-
-```sh
-npm run test:performance
-```
-
-This runs Chromium at phone, tablet and laptop sizes (the latter with 4x CPU throttling), checks frame delivery, reverse scrolling, the editorial reveal, native touch, navigation/lightbox, reduced motion, orientation restoration, idle behavior and image-error recovery. It verifies that constrained devices request no model renderer or residence models. Results and screenshots are written to ignored `output/playwright/`. For the WebKit mobile run on PowerShell, set `$env:QA_ONLY_WEBKIT='1'` before this command; clear it afterward. Install its browser with `node node_modules/playwright/cli.js install webkit` if needed. WebKit runs at 1x DPR on this Windows software-rendering host; Chrome's phone/tablet checks use 3x DPR. This is compatibility coverage, not a physical Safari performance certification.
-
-The older `residence-smoke.js` and `launch-smoke.js` below assert live-WebGL contracts; those are development authoring checks and no longer apply to the production image player. The current performance suite replaces their production hero assertions.
-
 The scripts in `tests/browser/` are async Playwright CLI functions, run from the repository root. The CLI and axe-core are local development dependencies; no machine-specific npm-cache paths are required.
 
 ```sh

@@ -15,17 +15,6 @@ export function PhotoImage({
   full?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  const revealDecoded = (image: HTMLImageElement) => {
-    // A load event means bytes arrived, not that decoding is finished. Reveal
-    // only after async decode so first scroll exposure cannot force that work.
-    void image.decode().then(() => {
-      if (image.isConnected) setLoaded(true);
-    }).catch(() => {
-      // A responsive srcset change can abort decode without an image error.
-      // onError owns actual load failures; the next onLoad decodes the new source.
-    });
-  };
   if (failed)
     return (
       <div
@@ -57,11 +46,6 @@ export function PhotoImage({
       fetchPriority={priority ? "high" : "auto"}
       decoding="async"
       className={className}
-      data-loaded={loaded}
-      ref={(image) => {
-        if (image?.complete && image.naturalWidth && !loaded) revealDecoded(image);
-      }}
-      onLoad={(event) => revealDecoded(event.currentTarget)}
       onError={() => setFailed(true)}
     />
   );

@@ -7,7 +7,7 @@ async page => {
   const phone=await context.newPage();
   try {
     await phone.goto('http://127.0.0.1:4173/');
-    await phone.locator('.hero-sequence[data-renderer="sequence"]').waitFor({timeout:25000});
+    await phone.locator('.hero-sequence[data-renderer="webgl"]').waitFor({timeout:25000});
     const cdp=await context.newCDPSession(phone);
     const swipe=async (x,y,endX,endY) => {
       await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
@@ -19,7 +19,7 @@ async page => {
       await phone.waitForTimeout(700);
     };
     await swipe(200,700,200,220);
-    const hero=await phone.locator('.hero-sequence').evaluate(element=>element.tourState.progress);
+    const hero=await phone.locator('.hero-sequence').getAttribute('data-progress');
     if(Number(hero)<=0) throw Error('Native vertical touch did not move the hero camera');
     await phone.evaluate(()=>{const e=document.querySelector('#work');window.dispatchEvent(new CustomEvent('studio:scroll-to',{detail:e.getBoundingClientRect().top+scrollY-80}));});
     await phone.waitForTimeout(700);

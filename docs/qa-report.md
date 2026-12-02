@@ -1,24 +1,3 @@
-# Scroll performance handover review - 2 December 2026
-
-Test target: local production build at `http://127.0.0.1:4173`. The hero now plays the original residence camera route from 361 captured WebP poses per orientation. Live residence rendering is confined to the development capture tool.
-
-The player draws at most 518,400 pixels, holds a decoded image window below 24 MiB, paints only changed frames, pauses when off screen/hidden, and reduces its paint budget from 60 to 30fps when measured timing is slow. Encoded frames add 8.64 MiB in portrait or 10.52 MiB in landscape. Native scrolling replaces wheel interception. Weaker GPUs use animated normal-flow photo compositions and a native model ribbon in place of extra pins, overlapping fullscreen images, WebGL and animated clipping masks.
-
-Verified on this build:
-
-- Lint, TypeScript and production build pass.
-- Chromium phone (390 x 844, 3x DPR, simulated 2 GB memory), tablet (820 x 1180, 3x DPR), and laptop (1366 x 768, 4x CPU throttling) pass the current performance suite. All selected the 60fps paint budget, requested zero residence/model-engine resources, and recorded zero frame callback gaps over 100ms during the tested continuous hero scroll.
-- The same suite verifies forward/reverse poses, editorial arrival, native touch input, menu/lightbox, live reduced-motion changes, orientation restoration, idle rendering, deep links and failed-image recovery. Evidence: `output/playwright/performance-handoff.json` and `performance-handoff-edges.json`.
-- Supporting chapters under 4x CPU throttling meet the 30fps 95th-percentile callback budget: interiors 20.9ms, materials 7.5ms, models 14ms in the recorded run. Interiors had one cold-arrival gap above 100ms; materials/models had none. This is a steady-scroll budget, not a zero-spike claim. Photos now finish asynchronous decoding before their visible reveal.
-- Windows WebKit at 1x DPR passes the compatibility run and automatically selects 30fps (median callback interval 32ms, 95th percentile 60ms, zero gaps above 100ms in that run). Evidence: `output/playwright/performance-handoff-webkit.json`.
-- Existing navigation, responsive, contact/footer, accessibility and touch-gallery suites pass. The contact link's accessible name was corrected to contain its visible "Contact Us" label. Evidence: `output/playwright/performance-regressions.json`.
-
-Limits: Windows WebKit at simulated 3x DPR still recorded substantial software-compositing stalls, including when the animation canvas was hidden. That configuration did not pass the performance threshold and is not certified by the 1x compatibility result. Browser emulation and CPU throttling do not reproduce a physical phone GPU, thermal throttling, battery saver, or a client's network. Check a physical iPhone/Android phone and the client's laptop before promising zero lag. Slow image delivery can temporarily hold the previous camera frame. The optional photo WebGL chunk still produces Vite's size advisory, but constrained devices do not download it.
-
-Regenerate frames after changing the camera or house; see [hero maintenance](hero.md) and [current testing instructions](testing.md). Earlier live-WebGL reports below are historical and do not validate this player.
-
----
-
 # Deployment review - 18 October 2026
 
 The production build was reviewed locally at http://127.0.0.1:4173. No deployment, commit, push or real inquiry was sent.

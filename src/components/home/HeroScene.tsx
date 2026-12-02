@@ -19,16 +19,9 @@ import { canUseVisionThree } from "../three/visionCapabilities";
 import { CanvasBoundary } from "../three/CanvasBoundary";
 import { heroWalkthrough } from "../../content/heroWalkthrough";
 import { ResidenceOverlay } from "./ResidenceOverlay";
-import { WalkthroughLoader } from "./WalkthroughLoader";
 import { sectionId } from "../scroll/anchors";
-import { canAnimate } from "./heroSupport";
-import { ResidenceTour } from "./ResidenceTour";
-import { lightweightMotion } from "../../hooks/graphicsBudget";
-import { isHandheld } from "../../hooks/handheld";
 
-// The scene is an authoring tool. Visitors play its baked camera frames instead
-// of downloading models, compiling shaders and rendering the house on scroll.
-const HeroWalkthroughCanvas = import.meta.env.DEV ? lazy(() => import("../three/HeroWalkthroughCanvas")) : null;
+const HeroWalkthroughCanvas = lazy(() => import("../three/HeroWalkthroughCanvas"));
 
 gsap.registerPlugin(ScrollTrigger);
 // GSAP exposes these lifecycle events at runtime (also used by ScrollTrigger),
@@ -38,17 +31,21 @@ const mediaEvents = gsap as typeof gsap & {
   addEventListener(event: MediaEvent, callback: () => void): void;
   removeEventListener(event: MediaEvent, callback: () => void): void;
 };
-
-export function HeroScene() {
-  // One pinned timeline keeps the residence-to-editorial transition identical
-  // on desktop, tablets, and phones. Baked frames keep runtime work bounded
-  // independently of the device's 3D capabilities.
-  return <PinnedHero />;
+function canAnimate() {
+  const device = navigator as Navigator & {
+    deviceMemory?: number;
+    connection?: { saveData?: boolean; effectiveType?: string };
+  };
+  return (
+    !device.connection?.saveData &&
+    !["slow-2g", "2g"].includes(device.connection?.effectiveType ?? "") &&
+    (device.deviceMemory === undefined || device.deviceMemory > 2) &&
+    !matchMedia("(prefers-reduced-motion: reduce), (max-height: 500px)").matches
+  );
 }
 
 /** One document pin carries the residence into the editorial chapter. */
-function PinnedHero() {
-  const capture = import.meta.env.DEV && location.search.includes("capture-residence");
+export function HeroScene() {
   const root = useRef<HTMLDivElement>(null);
   const progress = useRef(0);
   const sceneRedraw = useRef<(() => void) | null>(null);
@@ -59,28 +56,18 @@ function PinnedHero() {
   const [failed, setFailed] = useState(false);
   const [loadVision, setLoadVision] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
-  const [loadScene, setLoadScene] = useState(() => {
-    const hash = window.location.hash;
-    return !hash || hash === "#" || sectionId(hash) === "main";
-  });
+  const [loadScene, setLoadScene] = useState(false);
   const [small] = useState(() => matchMedia("(max-width: 767px)").matches);
   const motion = enabled && !failed;
   const poster = small ? heroWalkthrough.mobilePoster : heroWalkthrough.poster;
   const onFailure = useCallback(() => setFailed(true), []);
   const onSceneReady = useCallback(() => setSceneReady(true), []);
-  const assetProgress = useRef<number | null>(null);
-  const onAssetProgress = useCallback((fraction: number) => {
-    assetProgress.current = fraction;
-  }, []);
-  const [loaderDone, setLoaderDone] = useState(false);
-  const onLoaderDone = useCallback(() => setLoaderDone(true), []);
   const ready = sceneReady;
   const sceneEnd = heroWalkthrough.sceneEnd;
 
   useEffect(() => {
     if (!motion || !loadScene || sceneReady) return;
-    // Generous enough for slower mobile connections; the poster shows meanwhile.
-    const timer = window.setTimeout(onFailure, 40000);
+    const timer = window.setTimeout(onFailure, 25000);
     return () => clearTimeout(timer);
   }, [motion, loadScene, sceneReady, onFailure]);
 
@@ -135,7 +122,7 @@ function PinnedHero() {
     let lastPosition = 0;
     let wasInside = false;
     const rememberPosition = () => {
-      if (viewportWidth === innerWidth && (isHandheld || viewportHeight === innerHeight))
+      if (viewportWidth === innerWidth && viewportHeight === innerHeight)
         return;
       viewportWidth = innerWidth;
       viewportHeight = innerHeight;
@@ -181,14 +168,12 @@ function PinnedHero() {
       },
       (context) => {
         const node = root.current!;
+        const hero = node.querySelector<HTMLElement>(".hero-stage")!;
         const opening = node.querySelector<HTMLElement>(".hero-opening")!;
         const editorial = node.querySelector<HTMLElement>(".hero-editorial")!;
         const desktop = context.conditions?.desktop;
         const playhead = { p: 0 };
         let priorSurface: boolean | null = null;
-        let visionRequested = false;
-        const telemetry = { progress: 0 };
-        Object.assign(node, { tourState: telemetry });
         gsap.from(".hero-opening .editorial-heading__line > span", {
           opacity: 0.45,
           yPercent: 25,
@@ -203,9 +188,9 @@ function PinnedHero() {
             id: "hero",
             trigger: node,
             start: "top top",
-            end: () => `+=${node.offsetHeight * (desktop ? heroWalkthrough.desktopScroll : heroWalkthrough.mobileScroll)}`,
+            end: () => `+=${innerHeight * (desktop ? heroWalkthrough.desktopScroll : heroWalkthrough.mobileScroll)}`,
             pin: true,
-            scrub: 0.4,
+            scrub: 0.18,
             invalidateOnRefresh: true,
             anticipatePin: 1,
           },
@@ -223,7 +208,7 @@ function PinnedHero() {
           {
             start: 1.64,
             duration: 0.32,
-            immersive: !lightweightMotion && !!context.conditions?.immersive,
+            immersive: !!context.conditions?.immersive,
           },
           { progress: visionProgress, redraw: visionRedraw },
         );
@@ -236,19 +221,16 @@ function PinnedHero() {
           const stable =
             savedPosition === null &&
             viewportWidth === innerWidth &&
-            (isHandheld || viewportHeight === innerHeight);
+            viewportHeight === innerHeight;
           if (stable) {
             lastPosition = p;
             wasInside = p > 0.0001 && p < 0.9999;
-            const next = Math.min(1, p / sceneEnd);
-            if (progress.current !== next) {
-              progress.current = next;
-              sceneRedraw.current?.();
-            }
+            progress.current = Math.min(1, p / sceneEnd);
+            sceneRedraw.current?.();
           }
           visionRedraw.current?.();
-          telemetry.progress = p;
-          const chapter =
+          node.dataset.progress = hero.dataset.progress = p.toFixed(4);
+          node.dataset.chapter =
             p < 0.27
               ? "outside"
               : p < 0.56
@@ -256,34 +238,22 @@ function PinnedHero() {
                 : p < sceneEnd
                   ? "detail"
                   : "vision";
-          if (node.dataset.chapter !== chapter) node.dataset.chapter = chapter;
           const overScene = p < sceneEnd;
           if (overScene !== priorSurface) {
             priorSurface = overScene;
             window.dispatchEvent(new Event("studio:hero-surface"));
           }
           const openingHidden = time > 0.18;
-          if (opening.inert !== openingHidden) {
-            opening.inert = openingHidden;
-            opening.setAttribute("aria-hidden", String(openingHidden));
-          }
+          opening.inert = openingHidden;
+          opening.setAttribute("aria-hidden", String(openingHidden));
           const finish = node.querySelector<HTMLElement>(".residence-finish");
           if (finish) {
-            const hidden = !motion || p < 0.745 || p > 0.835;
-            if (finish.inert !== hidden) {
-              finish.inert = hidden;
-              finish.setAttribute("aria-hidden", String(hidden));
-            }
+            finish.inert = !motion || p < 0.745 || p > 0.835;
+            finish.setAttribute("aria-hidden", String(finish.inert));
           }
-          const editorialHidden = p < 0.94;
-          if (editorial.inert !== editorialHidden) {
-            editorial.inert = editorialHidden;
-            editorial.setAttribute("aria-hidden", String(editorialHidden));
-          }
-          if (p > 0.7 && !visionRequested && canUseVisionThree()) {
-            visionRequested = true;
-            setLoadVision(true);
-          }
+          editorial.inert = p < 0.94;
+          editorial.setAttribute("aria-hidden", String(p < 0.94));
+          if (p > 0.7 && canUseVisionThree()) setLoadVision(true);
         };
         tl.eventCallback("onUpdate", update);
         update();
@@ -292,7 +262,8 @@ function PinnedHero() {
             element.inert = false;
             element.removeAttribute("aria-hidden");
           }
-          Reflect.deleteProperty(node, "tourState");
+          delete node.dataset.progress;
+          delete hero.dataset.progress;
           delete node.dataset.chapter;
           window.dispatchEvent(new Event("studio:hero-surface"));
         };
@@ -320,7 +291,7 @@ function PinnedHero() {
       data-static={!motion}
       data-scene="hero"
       data-scene-end={sceneEnd}
-      data-renderer={motion ? ready ? capture ? "webgl" : "sequence" : "loading" : "static"}
+      data-renderer={motion ? ready ? "webgl" : "loading" : "static"}
     >
       <section
         className="hero hero-stage"
@@ -343,22 +314,14 @@ function PinnedHero() {
           {motion && loadScene && <div className={`hero-walkthrough ${ready ? "is-ready" : ""}`}>
             <CanvasBoundary onFailure={onFailure}>
               <Suspense fallback={null}>
-                {capture && HeroWalkthroughCanvas ? (
-                  <HeroWalkthroughCanvas progress={progress} redraw={sceneRedraw} overlay={residenceOverlay}
-                    onReady={onSceneReady} onFailure={onFailure} onProgress={onAssetProgress} />
-                ) : (
-                  <ResidenceTour progress={progress} redraw={sceneRedraw} overlay={residenceOverlay}
-                    onReady={onSceneReady} onFailure={onFailure} />
-                )}
+                <HeroWalkthroughCanvas progress={progress} redraw={sceneRedraw} overlay={residenceOverlay}
+                  onReady={onSceneReady} onFailure={onFailure} />
               </Suspense>
             </CanvasBoundary>
           </div>}
           <div className="hero-shade" />
         </div>
         <ResidenceOverlay overlay={residenceOverlay} />
-        {motion && loadScene && !loaderDone && (
-          <WalkthroughLoader assets={assetProgress} ready={ready} onDone={onLoaderDone} light={lightweightMotion} />
-        )}
         <div className="hero-top">
           <span className="eyebrow">Architecture & Interior Design</span>
           <span className="eyebrow">One residence / Four levels</span>
@@ -391,7 +354,11 @@ function PinnedHero() {
           Concept residence / Visual credits
         </a>
         <p className="hero-loading" role="status" aria-live="polite">
-          {failed ? "Explore the work below." : ""}
+          {failed
+            ? "Explore the work below."
+            : motion && !ready
+              ? "Preparing the walkthrough…"
+              : ""}
         </p>
       </section>
       <div className="hero-editorial">

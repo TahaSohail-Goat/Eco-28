@@ -5,8 +5,6 @@ import { photo } from "../../content/media";
 import { PhotoImage } from "../PhotoImage";
 import { Arrow } from "../Arrow";
 import { CinematicHeading } from "../type/CinematicHeading";
-import { enterOnScreen } from "../../hooks/enterOnScreen";
-import { lightweightMotion } from "../../hooks/graphicsBudget";
 export const interiorScenes = [
   {
     slug: "interior-dining-living",
@@ -36,7 +34,6 @@ export const interiorScenes = [
 export function InteriorSequence() {
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
-    if (lightweightMotion) return enterOnScreen(ref.current!.querySelectorAll<HTMLElement>(".interior-slide"), "rise");
     const mm = gsap.matchMedia();
     mm.add(
       "(min-width: 768px) and (min-height: 651px) and (prefers-reduced-motion: no-preference)",
@@ -62,7 +59,7 @@ export function InteriorSequence() {
             anticipatePin: 1,
           },
         });
-        gsap.set(frames.slice(1), lightweightMotion ? { yPercent: 100 } : { clipPath: "inset(0% 0% 100% 0%)" });
+        gsap.set(frames.slice(1), { clipPath: "inset(0% 0% 100% 0%)" });
         tl.fromTo(
           frames[0].querySelector(".interior-photo"),
           { scale: 1.08, xPercent: -1.5 },
@@ -73,7 +70,7 @@ export function InteriorSequence() {
           const start = 0.7 + index * 1.05;
           tl.to(
             frame,
-            lightweightMotion ? { yPercent: 0, duration: 0.55 } : { clipPath: "inset(0% 0% 0% 0%)", duration: 0.55 },
+            { clipPath: "inset(0% 0% 0% 0%)", duration: 0.55 },
             start,
           )
             .fromTo(
@@ -148,6 +145,7 @@ export function InteriorSequence() {
               item={photo(scene.slug)}
               className="interior-photo"
               sizes="(min-width: 768px) 100vw, 100vw"
+              full
             />
             <figcaption className="interior-caption">
               <div>
