@@ -29,6 +29,7 @@ import {
 } from "../../content/galleryLayouts";
 import { PhotoImage } from "../PhotoImage";
 import { isHandheld } from "../../hooks/handheld";
+import { lightweightMotion } from "../../hooks/graphicsBudget";
 import { Arrow } from "../Arrow";
 
 /** Cards kept on each side of the selected one on phones and tablets. */
@@ -341,7 +342,7 @@ export function SpatialGallery({
             {items.map((item, index) =>
               // Phones keep only the cards near the selection: far ones are invisible
               // in these layouts, yet each would cost a 3D layer and per-frame math.
-              isHandheld && Math.abs(index - active) > handheldReach ? null : (
+              (isHandheld || lightweightMotion) && Math.abs(index - active) > (mode === "grid" ? handheldReach : 8) ? null : (
               <SpatialCard
                 key={item.slug}
                 item={item}

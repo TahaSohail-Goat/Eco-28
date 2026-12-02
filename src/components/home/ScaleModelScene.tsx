@@ -20,6 +20,7 @@ import { PhotoImage } from "../PhotoImage";
 import { CanvasBoundary } from "../three/CanvasBoundary";
 import { CinematicHeading } from "../type/CinematicHeading";
 import { Arrow } from "../Arrow";
+import { graphicsHeadroom, lightweightMotion } from "../../hooks/graphicsBudget";
 
 gsap.registerPlugin(ScrollTrigger);
 const PhotoPlanes = lazy(() => import("../three/PhotoPlanes"));
@@ -27,6 +28,7 @@ const immersiveQuery =
   "(min-width: 1024px) and (min-height: 560px) and (pointer: fine) and (prefers-reduced-motion: no-preference)";
 const immersiveAllowed = () =>
   matchMedia(immersiveQuery).matches &&
+  !lightweightMotion &&
   !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection
     ?.saveData;
 
@@ -60,7 +62,7 @@ export function ScaleModelScene() {
     return () => query.removeEventListener("change", update);
   }, []);
   useEffect(() => {
-    if (!immersive || load) return;
+    if (!graphicsHeadroom || !immersive || load) return;
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting) return;

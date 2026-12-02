@@ -88,6 +88,15 @@ function Walkthrough({progress,redraw,overlay,onReady,onFailure,follow,onStruggl
   },[redraw,invalidate,gl,onFailure]);
   useEffect(()=>{gl.shadowMap.needsUpdate=true;invalidate();},[size.width,size.height,gl,invalidate]);
   const introStart=useRef(0);
+  useEffect(()=>{
+    if(!import.meta.env.DEV)return;
+    const capture=(event:Event)=>{
+      progress.current=(event as CustomEvent<number>).detail;
+      invalidate();
+    };
+    window.addEventListener("studio:capture-residence",capture);
+    return ()=>window.removeEventListener("studio:capture-residence",capture);
+  },[progress,invalidate]);
   const pointerGoal=useMemo(()=>({x:0,y:0}),[]), pointerNow=useMemo(()=>({x:0,y:0}),[]);
   useEffect(()=>{
     if(liteResidence||!matchMedia("(pointer: fine) and (prefers-reduced-motion: no-preference)").matches)return;
@@ -130,7 +139,7 @@ function Walkthrough({progress,redraw,overlay,onReady,onFailure,follow,onStruggl
     const opening=1-smooth(p/.05);
     const intro=introStart.current?Math.min(1,(performance.now()-introStart.current)/2800):0;
     // Handhelds enter with a compositor move on the canvas instead of rendering a glide.
-    const away=(1-(1-(1-intro)**3)*(introStart.current?1:0))*opening*(reducedMotion||follow?0:1);
+    const away=(1-(1-(1-intro)**3)*(introStart.current?1:0))*opening*(reducedMotion||follow||(import.meta.env.DEV&&location.search.includes("capture-residence"))?0:1);
     const pointerEase=Math.min(1,Math.min(delta,.05)*4);
     pointerNow.x+=(pointerGoal.x-pointerNow.x)*pointerEase;pointerNow.y+=(pointerGoal.y-pointerNow.y)*pointerEase;
     const yaw=away*.42+pointerNow.x*.07*opening, dolly=1+away*.22;

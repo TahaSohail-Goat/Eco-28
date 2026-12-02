@@ -9,7 +9,6 @@ export function canAnimate() {
   return (
     !device.connection?.saveData &&
     !["slow-2g", "2g"].includes(device.connection?.effectiveType ?? "") &&
-    (device.deviceMemory === undefined || device.deviceMemory > 2) &&
     !matchMedia("(prefers-reduced-motion: reduce), (max-height: 500px)").matches
   );
 }

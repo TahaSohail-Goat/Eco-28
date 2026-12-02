@@ -1,4 +1,4 @@
-import { isHandheld } from "./handheld";
+import { lightweightMotion } from "./graphicsBudget";
 
 /** Phone and tablet entrances: one shared observer flips an attribute once, and
  * CSS (handheld.css) animates transform and opacity on the compositor. Nothing
@@ -7,7 +7,7 @@ import { isHandheld } from "./handheld";
 let observer: IntersectionObserver | undefined;
 
 export function enterOnScreen(nodes: Iterable<HTMLElement>, kind: "rise" | "lift" | "zoom" | "words") {
-  if (!isHandheld || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
+  if (!lightweightMotion || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
   observer ??= new IntersectionObserver((entries) => {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;

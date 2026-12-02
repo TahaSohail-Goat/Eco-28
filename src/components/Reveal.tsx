@@ -1,6 +1,6 @@
 import { m, useReducedMotion } from "motion/react";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { isHandheld } from "../hooks/handheld";
+import { lightweightMotion } from "../hooks/graphicsBudget";
 import { enterOnScreen } from "../hooks/enterOnScreen";
 
 type Props = { children: ReactNode; className?: string };
@@ -18,7 +18,7 @@ function CompositorReveal({ children, className }: Props) {
 
 export function Reveal({ children, className = "" }: Props) {
   const reduced = useReducedMotion();
-  if (isHandheld) return <CompositorReveal className={className}>{children}</CompositorReveal>;
+  if (lightweightMotion) return <CompositorReveal className={className}>{children}</CompositorReveal>;
   return (
     <m.div
       className={className}

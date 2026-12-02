@@ -3,9 +3,11 @@ import { useLocation } from "react-router-dom";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { scrollToSection, sectionId, sectionScrollPosition } from "./anchors";
-import { installSmoothWheel } from "./smoothWheel";
 
 gsap.registerPlugin(ScrollTrigger);
+// Mobile browser chrome changes visual height during a swipe. Refreshing pins
+// for each such change interrupts the journey; true orientation changes still refresh.
+ScrollTrigger.config({ ignoreMobileResize: true });
 export function ScrollEngine() {
   const { pathname, hash } = useLocation();
   useEffect(() => {
@@ -30,9 +32,7 @@ export function ScrollEngine() {
     };
     window.addEventListener("studio:scroll-to", navigateSequence);
     document.addEventListener("click", repeatContentAnchor, true);
-    const uninstallSmoothWheel = installSmoothWheel();
     return () => {
-      uninstallSmoothWheel();
       window.removeEventListener("studio:scroll-to", navigateSequence);
       document.removeEventListener("click", repeatContentAnchor, true);
       cancelAnimationFrame(repeatFrame);

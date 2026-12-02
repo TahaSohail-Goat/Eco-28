@@ -14,7 +14,7 @@ import { photo } from "../../content/media";
 import { materialStudies } from "../../content/materials";
 import { PhotoImage } from "../PhotoImage";
 import { CinematicHeading } from "../type/CinematicHeading";
-import { isHandheld } from "../../hooks/handheld";
+import { graphicsHeadroom, lightweightMotion } from "../../hooks/graphicsBudget";
 import { enterOnScreen } from "../../hooks/enterOnScreen";
 import { Arrow } from "../Arrow";
 import { CanvasBoundary } from "../three/CanvasBoundary";
@@ -28,7 +28,7 @@ function canImmerse() {
   const connection = (
     navigator as Navigator & { connection?: { saveData?: boolean } }
   ).connection;
-  return matchMedia(immersiveQuery).matches && !connection?.saveData;
+  return !lightweightMotion && matchMedia(immersiveQuery).matches && !connection?.saveData;
 }
 const destination = (slug: string) => `/?category=Interiors&photo=${slug}#work`;
 
@@ -59,7 +59,7 @@ export function MaterialsScene() {
     return () => query.removeEventListener("change", update);
   }, []);
   useEffect(() => {
-    if (!immersive || loadCanvas) return;
+    if (!graphicsHeadroom || !immersive || loadCanvas) return;
     if (typeof IntersectionObserver === "undefined") {
       setLoadCanvas(true);
       return;
@@ -77,7 +77,7 @@ export function MaterialsScene() {
   }, [immersive, loadCanvas]);
   useLayoutEffect(() => {
     if (!immersive) {
-      if (isHandheld) return enterOnScreen(root.current!.querySelectorAll<HTMLElement>(".material-photo"), "lift");
+      if (lightweightMotion) return enterOnScreen(root.current!.querySelectorAll<HTMLElement>(".material-photo"), "lift");
       const mm = gsap.matchMedia();
       mm.add(
         "(prefers-reduced-motion: no-preference)",

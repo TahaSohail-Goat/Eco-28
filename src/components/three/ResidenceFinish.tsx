@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Mesh, Texture } from "three";
 import { isHandheld } from "../../hooks/handheld";
@@ -6,6 +6,13 @@ import { isHandheld } from "../../hooks/handheld";
 /** Compile the scene before revealing it and render only when requested. */
 export function ResidenceFinish({prepared,onFailure}:{prepared:RefObject<boolean>;onFailure:()=>void}) {
   const {gl,scene,camera,invalidate}=useThree();
+  const capture=useRef(false);
+  useEffect(()=>{
+    if(!import.meta.env.DEV)return;
+    const request=()=>{capture.current=true;};
+    window.addEventListener("studio:capture-residence",request);
+    return ()=>window.removeEventListener("studio:capture-residence",request);
+  },[]);
   useEffect(()=>{
     let active=true,frame=0;
     prepared.current=false;
@@ -59,6 +66,10 @@ export function ResidenceFinish({prepared,onFailure}:{prepared:RefObject<boolean
     if(!prepared.current)return;
     gl.info.autoReset=false;gl.info.reset();
     gl.render(scene,camera);
+    if(import.meta.env.DEV&&capture.current){
+      capture.current=false;
+      window.dispatchEvent(new CustomEvent("studio:residence-frame",{detail:gl.domElement.toDataURL("image/webp",0.8)}));
+    }
     if(!isHandheld) {
       gl.domElement.dataset.calls=String(gl.info.render.calls);
       gl.domElement.dataset.triangles=String(gl.info.render.triangles);

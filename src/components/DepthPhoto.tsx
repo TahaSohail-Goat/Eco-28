@@ -17,7 +17,7 @@ import { PhotoImage } from "./PhotoImage";
 import { CanvasBoundary } from "./three/CanvasBoundary";
 import { canUseVisionThree } from "./three/visionCapabilities";
 import { useMotionPreference } from "../hooks/useMotionPreference";
-import { isHandheld } from "../hooks/handheld";
+import { lightweightMotion } from "../hooks/graphicsBudget";
 import { enterOnScreen } from "../hooks/enterOnScreen";
 
 const ExteriorPerspectiveCanvas = lazy(
@@ -56,7 +56,7 @@ export function DepthPhoto({
   const rotateX = useSpring(x, { stiffness: 100, damping: 24 });
   const rotateY = useSpring(y, { stiffness: 100, damping: 24 });
   useLayoutEffect(() => {
-    if (isHandheld) return enterOnScreen([ref.current!], "zoom");
+    if (lightweightMotion) return enterOnScreen([ref.current!], "zoom");
     const mm = gsap.matchMedia();
     mm.add(
       {
@@ -165,7 +165,7 @@ export function DepthPhoto({
   }, [reduced, threeD]);
   const move = (event: PointerEvent<HTMLDivElement>) => {
     if (
-      reduced ||
+      reduced || lightweightMotion ||
       event.pointerType !== "mouse" ||
       !matchMedia("(pointer: fine) and (min-width: 1024px)").matches
     )
