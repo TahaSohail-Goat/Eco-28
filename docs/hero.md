@@ -40,15 +40,14 @@ Reduced motion, Save-Data, 2G connections, devices reporting at most 2 GB of mem
 
 ## Phones and tablets
 
-Devices whose primary input is touch (`(hover: none) and (pointer: coarse)`, see `src/hooks/handheld.ts`) use `HandheldHero.tsx` instead of the pinned GSAP sequence. Laptops never take this path.
+Touch-primary devices use the same pinned GSAP residence-to-editorial timeline as desktop, so the homepage transition, camera beats, captions, and ivory reveal stay visually consistent at every size. The canvas still uses handheld quality settings and demand rendering:
 
-- CSS sticky positioning holds the stage; there is no ScrollTrigger pin, so address-bar resizes cannot stall the camera.
-- The renderer's own demand loop eases the camera toward the scroll position (speed-limited). Nothing renders while idle or off screen.
 - Geometry is merged across storeys, the canvas stays within about 1.6 million pixels, and it is not re-measured on scroll.
 - Quality targets 60 fps (`src/components/three/framePacing.ts`): slow devices step down from 1.5x to 1x resolution, then move between fixed viewpoints. A frame-rate cap that resolution cannot beat restores the sharpest level.
 - Physical materials are swapped for the standard shader, which looks the same with sheen and clearcoat off.
+- The camera stays demand-rendered; touch devices cap SVG overlay paints at 40fps while the camera remains at the display refresh rate.
 - Reduced motion, Save-Data, 2G, low memory, short landscape screens and WebGL failure show the poster plus still pictures from `public/media/residence-stills/`. Recapture them if the design changes.
-- Other entrances run once in CSS (`src/hooks/enterOnScreen.ts`, `src/styles/handheld.css`). Keep new scroll effects off this path unless they run on the compositor.
+- Other entrances run once in CSS (`src/hooks/enterOnScreen.ts`, `src/styles/handheld.css`). Keep new continuous effects off this path unless they run on the compositor.
 - The portfolio gallery mounts only the cards near the selection.
 
 Avoid per-frame DOM writes on this path: on this long page each one costs a phone a layer-sorting pass.

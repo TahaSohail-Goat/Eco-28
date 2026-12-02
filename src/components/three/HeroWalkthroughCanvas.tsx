@@ -62,6 +62,7 @@ function Walkthrough({progress,redraw,overlay,onReady,onFailure,follow,onStruggl
   const maps=useTexture(residenceTextureUrls);
   const surfaces=useMemo(()=>residenceMaterials(maps,Math.min(isHandheld?4:8,gl.capabilities.getMaxAnisotropy()),liteResidence),[maps,gl]);
   const [residence,setResidence]=useState<Residence|null>(null);
+  const overlayClock=useRef(0);
   // Build in ~8ms slices across frames so the page and its loader keep animating.
   useEffect(()=>{
     // Handhelds merge across storeys: far fewer draw calls for the phone's CPU to submit.
@@ -144,7 +145,7 @@ function Walkthrough({progress,redraw,overlay,onReady,onFailure,follow,onStruggl
     c.fov=pose.fov+(mobile?14-4*exterior:0);c.updateProjectionMatrix();c.updateMatrixWorld();
     if(sliding.current) sliding.current.position.x=-2.9*smooth((p-.145)/.052);
     // Test hooks. Skipped on handhelds, where per-frame DOM writes are not free.
-    if(!follow) {
+    if(!follow&&!isHandheld) {
       const data=gl.domElement.dataset;
       data.camera=c.position.toArray().map(v=>v.toFixed(3)).join(",");
       data.progress=p.toFixed(4);
@@ -152,7 +153,13 @@ function Walkthrough({progress,redraw,overlay,onReady,onFailure,follow,onStruggl
     pace.chained=moving;
     if(moving)invalidate();
     const hud=overlay.current;
-    if(hud) {
+    // The camera stays at the display refresh rate, but the SVG callouts and
+    // progress bar only need a 40fps paint budget on touch GPUs. This keeps
+    // the shared scroll transition smooth without forcing a DOM layout pass
+    // for every rendered WebGL frame.
+    const paintOverlay=!isHandheld||performance.now()-overlayClock.current>=25;
+    if(hud&&paintOverlay) {
+      overlayClock.current=performance.now();
       const chapter=chapterAt(p), index=residenceChapters.indexOf(chapter);
       const changed=lastChapter.current!==index;
       if(changed) {

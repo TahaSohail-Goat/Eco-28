@@ -22,8 +22,6 @@ import { ResidenceOverlay } from "./ResidenceOverlay";
 import { WalkthroughLoader } from "./WalkthroughLoader";
 import { sectionId } from "../scroll/anchors";
 import { canAnimate } from "./heroSupport";
-import { HandheldHero } from "./HandheldHero";
-import { isHandheld } from "../../hooks/handheld";
 
 const HeroWalkthroughCanvas = lazy(() => import("../three/HeroWalkthroughCanvas"));
 
@@ -36,9 +34,11 @@ const mediaEvents = gsap as typeof gsap & {
   removeEventListener(event: MediaEvent, callback: () => void): void;
 };
 
-/** Phones and tablets get their own tour: no scroll-locking script, one render loop. */
 export function HeroScene() {
-  return isHandheld ? <HandheldHero /> : <PinnedHero />;
+  // One pinned timeline keeps the residence-to-editorial transition identical
+  // on desktop, tablets, and phones. The canvas still uses handheld quality
+  // settings and demand rendering when the input is touch-primary.
+  return <PinnedHero />;
 }
 
 /** One document pin carries the residence into the editorial chapter. */
