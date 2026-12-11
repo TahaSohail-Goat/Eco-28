@@ -19,6 +19,7 @@ import { canUseVisionThree } from "../three/visionCapabilities";
 import { CanvasBoundary } from "../three/CanvasBoundary";
 import { heroWalkthrough } from "../../content/heroWalkthrough";
 import { ResidenceOverlay } from "./ResidenceOverlay";
+import { WalkthroughLoader } from "./WalkthroughLoader";
 import { sectionId } from "../scroll/anchors";
 
 const HeroWalkthroughCanvas = lazy(() => import("../three/HeroWalkthroughCanvas"));
@@ -56,14 +57,21 @@ export function HeroScene() {
   const [failed, setFailed] = useState(false);
   const [loadVision, setLoadVision] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
-  const [loadScene, setLoadScene] = useState(false);
+  const [loaderDone, setLoaderDone] = useState(false);
+  const [loadScene, setLoadScene] = useState(() => !window.location.hash || sectionId(window.location.hash) === "main");
   const [small] = useState(() => matchMedia("(max-width: 767px)").matches);
   const motion = enabled && !failed;
   const poster = small ? heroWalkthrough.mobilePoster : heroWalkthrough.poster;
   const onFailure = useCallback(() => setFailed(true), []);
   const onSceneReady = useCallback(() => setSceneReady(true), []);
+  const onLoaderDone = useCallback(() => setLoaderDone(true), []);
   const ready = sceneReady;
   const sceneEnd = heroWalkthrough.sceneEnd;
+
+  useLayoutEffect(() => {
+    document.documentElement.classList.remove("hero-boot");
+    return () => document.documentElement.classList.remove("hero-boot");
+  }, []);
 
   useEffect(() => {
     if (!motion || !loadScene || sceneReady) return;
@@ -322,6 +330,9 @@ export function HeroScene() {
           <div className="hero-shade" />
         </div>
         <ResidenceOverlay overlay={residenceOverlay} />
+        {motion && loadScene && !loaderDone && (
+          <WalkthroughLoader ready={ready} onDone={onLoaderDone} />
+        )}
         <div className="hero-top">
           <span className="eyebrow">Architecture & Interior Design</span>
           <span className="eyebrow">One residence / Four levels</span>
