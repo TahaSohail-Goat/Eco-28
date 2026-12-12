@@ -36,9 +36,9 @@ export function Footer() {
         </div>
       </div>
       <m.div className="footer-signature" aria-hidden="true"
-        initial={reduced ? false : { opacity: 0, y: 24 }}
+        initial={reduced ? false : { opacity: 0, y: 12 }}
         whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.15 }}
-        transition={{ duration: reduced ? 0 : .8, ease: [0.22, 1, 0.36, 1] }}>
+        transition={{ duration: reduced ? 0 : .45, ease: [0.22, 1, 0.36, 1] }}>
         <img src="/media/brand/eco28-wordmark-dark.svg" alt="" width="765" height="168" loading="lazy" />
       </m.div>
       <div className="footer-bottom">

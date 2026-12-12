@@ -20,7 +20,7 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <style>html.hero-boot::before{content:"";position:fixed;inset:0;z-index:9999;background:#070a09}</style>
     <script>
-      if ((!location.hash || location.hash === '#' || location.hash === '#main') && !matchMedia('(prefers-reduced-motion: reduce), (max-height: 500px)').matches && !navigator.connection?.saveData && !['slow-2g', '2g'].includes(navigator.connection?.effectiveType) && (navigator.deviceMemory === undefined || navigator.deviceMemory > 2)) document.documentElement.classList.add('hero-boot');
+      if ((!location.hash || location.hash === '#' || location.hash === '#main') && !matchMedia('(prefers-reduced-motion: reduce), (max-height: 500px)').matches && !navigator.connection?.saveData && !['slow-2g', '2g'].includes(navigator.connection?.effectiveType) && (matchMedia('(max-width: 767px), (pointer: coarse)').matches || navigator.deviceMemory === undefined || navigator.deviceMemory > 2)) document.documentElement.classList.add('hero-boot');
       if (location.pathname === "/") {
         const hero = document.createElement("link");
         hero.rel = "preload";

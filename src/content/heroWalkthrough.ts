@@ -4,6 +4,8 @@ export const heroWalkthrough = {
   mobilePoster: "/media/hero-study/residence-poster-mobile.webp",
   desktopScroll: 9.2,
   mobileScroll: 8.6,
+  phoneTouchScroll: 4.5,
+  tabletTouchScroll: 5.2,
   sceneEnd: 0.82,
 };
 export type Tuple3 = [number, number, number];

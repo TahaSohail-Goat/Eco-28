@@ -6,6 +6,7 @@ import {
   useState,
   lazy,
   Suspense,
+  type CSSProperties,
 } from "react";
 import { Link } from "react-router-dom";
 import gsap from "gsap";
@@ -40,7 +41,7 @@ function canAnimate() {
   return (
     !device.connection?.saveData &&
     !["slow-2g", "2g"].includes(device.connection?.effectiveType ?? "") &&
-    (device.deviceMemory === undefined || device.deviceMemory > 2) &&
+    (matchMedia("(max-width: 767px), (pointer: coarse)").matches || device.deviceMemory === undefined || device.deviceMemory > 2) &&
     !matchMedia("(prefers-reduced-motion: reduce), (max-height: 500px)").matches
   );
 }
@@ -60,6 +61,7 @@ export function HeroScene() {
   const [loaderDone, setLoaderDone] = useState(false);
   const [loadScene, setLoadScene] = useState(() => !window.location.hash || sectionId(window.location.hash) === "main");
   const [small] = useState(() => matchMedia("(max-width: 767px)").matches);
+  const [touchPlayback] = useState(() => matchMedia("(max-width: 767px), (pointer: coarse)").matches);
   const motion = enabled && !failed;
   const poster = small ? heroWalkthrough.mobilePoster : heroWalkthrough.poster;
   const onFailure = useCallback(() => setFailed(true), []);
@@ -130,7 +132,7 @@ export function HeroScene() {
     let lastPosition = 0;
     let wasInside = false;
     const rememberPosition = () => {
-      if (viewportWidth === innerWidth && viewportHeight === innerHeight)
+      if (viewportWidth === innerWidth && (touchPlayback || viewportHeight === innerHeight))
         return;
       viewportWidth = innerWidth;
       viewportHeight = innerHeight;
@@ -182,6 +184,8 @@ export function HeroScene() {
         const desktop = context.conditions?.desktop;
         const playhead = { p: 0 };
         let priorSurface: boolean | null = null;
+        let visionRequested = false;
+        const finish = node.querySelector<HTMLElement>(".residence-finish");
         gsap.from(".hero-opening .editorial-heading__line > span", {
           opacity: 0.45,
           yPercent: 25,
@@ -196,11 +200,13 @@ export function HeroScene() {
             id: "hero",
             trigger: node,
             start: "top top",
-            end: () => `+=${innerHeight * (desktop ? heroWalkthrough.desktopScroll : heroWalkthrough.mobileScroll)}`,
-            pin: true,
-            scrub: 0.18,
+            end: () => `+=${touchPlayback
+              ? node.offsetHeight - hero.offsetHeight
+              : node.offsetHeight * (desktop ? heroWalkthrough.desktopScroll : heroWalkthrough.mobileScroll)}`,
+            pin: !touchPlayback,
+            scrub: touchPlayback ? 0.2 : 0.18,
             invalidateOnRefresh: true,
-            anticipatePin: 1,
+            anticipatePin: touchPlayback ? 0 : 1,
           },
         });
         tl.to(playhead, { p: 1, duration: 2 }, 0);
@@ -217,6 +223,7 @@ export function HeroScene() {
             start: 1.64,
             duration: 0.32,
             immersive: !!context.conditions?.immersive,
+            lightweight: touchPlayback,
           },
           { progress: visionProgress, redraw: visionRedraw },
         );
@@ -229,16 +236,19 @@ export function HeroScene() {
           const stable =
             savedPosition === null &&
             viewportWidth === innerWidth &&
-            viewportHeight === innerHeight;
+            (touchPlayback || viewportHeight === innerHeight);
           if (stable) {
             lastPosition = p;
             wasInside = p > 0.0001 && p < 0.9999;
-            progress.current = Math.min(1, p / sceneEnd);
-            sceneRedraw.current?.();
+            const next = Math.min(1, p / sceneEnd);
+            if (next !== progress.current) {
+              progress.current = next;
+              sceneRedraw.current?.();
+            }
           }
           visionRedraw.current?.();
-          node.dataset.progress = hero.dataset.progress = p.toFixed(4);
-          node.dataset.chapter =
+          if (!touchPlayback) node.dataset.progress = hero.dataset.progress = p.toFixed(4);
+          const chapter =
             p < 0.27
               ? "outside"
               : p < 0.56
@@ -246,22 +256,33 @@ export function HeroScene() {
                 : p < sceneEnd
                   ? "detail"
                   : "vision";
+          if (node.dataset.chapter !== chapter) node.dataset.chapter = chapter;
           const overScene = p < sceneEnd;
           if (overScene !== priorSurface) {
             priorSurface = overScene;
             window.dispatchEvent(new Event("studio:hero-surface"));
           }
           const openingHidden = time > 0.18;
-          opening.inert = openingHidden;
-          opening.setAttribute("aria-hidden", String(openingHidden));
-          const finish = node.querySelector<HTMLElement>(".residence-finish");
-          if (finish) {
-            finish.inert = !motion || p < 0.745 || p > 0.835;
-            finish.setAttribute("aria-hidden", String(finish.inert));
+          if (opening.inert !== openingHidden) {
+            opening.inert = openingHidden;
+            opening.setAttribute("aria-hidden", String(openingHidden));
           }
-          editorial.inert = p < 0.94;
-          editorial.setAttribute("aria-hidden", String(p < 0.94));
-          if (p > 0.7 && canUseVisionThree()) setLoadVision(true);
+          if (finish) {
+            const hidden = !motion || p < 0.745 || p > 0.835;
+            if (finish.inert !== hidden) {
+              finish.inert = hidden;
+              finish.setAttribute("aria-hidden", String(hidden));
+            }
+          }
+          const editorialHidden = p < 0.94;
+          if (editorial.inert !== editorialHidden) {
+            editorial.inert = editorialHidden;
+            editorial.setAttribute("aria-hidden", String(editorialHidden));
+          }
+          if (!touchPlayback && !visionRequested && p > 0.7 && canUseVisionThree()) {
+            visionRequested = true;
+            setLoadVision(true);
+          }
         };
         tl.eventCallback("onUpdate", update);
         update();
@@ -290,17 +311,23 @@ export function HeroScene() {
       window.removeEventListener("studio:scroll-to", cancelRestore);
       mm.revert();
     };
-  }, [motion, sceneEnd]);
+  }, [motion, sceneEnd, touchPlayback]);
 
   return (
     <div
       ref={root}
       className="hero-sequence residence-sequence"
+      data-touch-playback={touchPlayback}
+      style={touchPlayback ? {
+        "--tour-height-wide": `${(1 + heroWalkthrough.tabletTouchScroll) * 100}svh`,
+        "--tour-height-narrow": `${(1 + heroWalkthrough.phoneTouchScroll) * 100}svh`,
+      } as CSSProperties : undefined}
       data-static={!motion}
       data-scene="hero"
       data-scene-end={sceneEnd}
       data-renderer={motion ? ready ? "webgl" : "loading" : "static"}
     >
+      <div className="hero-viewport">
       <section
         className="hero hero-stage"
         aria-labelledby="hero-title"
@@ -322,8 +349,9 @@ export function HeroScene() {
           {motion && loadScene && <div className={`hero-walkthrough ${ready ? "is-ready" : ""}`}>
             <CanvasBoundary onFailure={onFailure}>
               <Suspense fallback={null}>
-                <HeroWalkthroughCanvas progress={progress} redraw={sceneRedraw} overlay={residenceOverlay}
-                  onReady={onSceneReady} onFailure={onFailure} />
+                <HeroWalkthroughCanvas progress={progress} redraw={sceneRedraw}
+                  overlay={residenceOverlay} onReady={onSceneReady} onFailure={onFailure}
+                  lightweight={touchPlayback} />
               </Suspense>
             </CanvasBoundary>
           </div>}
@@ -379,6 +407,7 @@ export function HeroScene() {
           progress={visionProgress}
           redraw={visionRedraw}
         />
+      </div>
       </div>
     </div>
   );

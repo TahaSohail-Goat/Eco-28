@@ -20,32 +20,50 @@ export function Header() {
 
   useEffect(() => {
     let frame = 0;
+    let needsMeasure = true;
+    let sections: { id: string; top: number }[] = [];
     const update = () => {
       frame = 0;
-      setScrolled(window.scrollY > 24);
+      if (needsMeasure) {
+        sections = navigation.flatMap(({ id }) => {
+          const target = document.getElementById(id);
+          return target ? [{ id, top: sectionTop(target) }] : [];
+        });
+        needsMeasure = false;
+      }
+      const y = window.scrollY;
+      setScrolled(y > 24);
       let current = "";
-      for (const item of navigation) {
-        const target = document.getElementById(item.id);
-        if (target && sectionTop(target) <= window.scrollY + 160) {
-          current = item.id;
-        }
+      for (const { id, top } of sections) {
+        if (top <= y + 160) current = id;
       }
       setActive(current);
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
     };
+    const measure = () => {
+      needsMeasure = true;
+      schedule();
+    };
+    const layout = new ResizeObserver(measure);
+    const main = document.querySelector("main");
+    if (main) {
+      layout.observe(main);
+      Array.from(main.children).forEach(section => layout.observe(section));
+    }
     update();
     window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-    ScrollTrigger.addEventListener("refresh", schedule);
+    window.addEventListener("resize", measure);
+    ScrollTrigger.addEventListener("refresh", measure);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      ScrollTrigger.removeEventListener("refresh", schedule);
+      layout.disconnect();
+      window.removeEventListener("resize", measure);
+      ScrollTrigger.removeEventListener("refresh", measure);
     };
-  }, []);
+  }, [location.pathname]);
 
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 1280px)");

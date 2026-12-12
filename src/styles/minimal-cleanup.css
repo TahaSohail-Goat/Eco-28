@@ -662,3 +662,13 @@ em,
     color: var(--ink);
   }
 }
+/* Avoid sampling the scrolling page behind fixed and pinned surfaces on touch. */
+@media (pointer: coarse), (max-width: 767px) {
+  .header.is-scrolled {
+    backdrop-filter: none;
+    background: var(--ivory);
+  }
+  .residence-levels {
+    backdrop-filter: none;
+  }
+}

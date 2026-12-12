@@ -77,7 +77,7 @@ export function MaterialsScene() {
     if (!immersive) {
       const mm = gsap.matchMedia();
       mm.add(
-        "(prefers-reduced-motion: no-preference)",
+        "(pointer: fine) and (prefers-reduced-motion: no-preference)",
         () => {
           root
             .current!.querySelectorAll<HTMLElement>(".material-photo")

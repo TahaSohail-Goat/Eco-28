@@ -24,7 +24,7 @@ class ArchitecturalAO extends SSAOPass {
 }
 
 /** Contact shading, filmic output and antialiasing, only when a frame is requested. */
-export function ResidenceFinish({prepared,onFailure}:{prepared:RefObject<boolean>;onFailure:()=>void}) {
+export function ResidenceFinish({prepared,onFailure,lightweight}:{prepared:RefObject<boolean>;onFailure:()=>void;lightweight:boolean}) {
   const {gl,scene,camera,size,invalidate}=useThree();
   const finish=useRef<EffectComposer | null>(null);
   useEffect(()=>{
@@ -32,7 +32,7 @@ export function ResidenceFinish({prepared,onFailure}:{prepared:RefObject<boolean
     const compile=()=>gl.compileAsync(scene,camera).then(()=>{
       if(active){prepared.current=true;invalidate();}
     }).catch(()=>{if(active)onFailure();});
-    if(size.width<768){
+    if(lightweight){
       void compile();
       return ()=>{active=false;prepared.current=false;};
     }
@@ -52,7 +52,7 @@ export function ResidenceFinish({prepared,onFailure}:{prepared:RefObject<boolean
     const previous=gl.getRenderTarget();gl.setRenderTarget(target);
     void compile();gl.setRenderTarget(previous);
     return ()=>{active=false;prepared.current=false;finish.current=null;ao.dispose();output.dispose();composer.dispose();};
-  },[gl,scene,camera,size.width,size.height,invalidate,prepared,onFailure]);
+  },[gl,scene,camera,size.width,size.height,invalidate,prepared,onFailure,lightweight]);
   useFrame(()=>{
     if(!prepared.current)return;
     gl.info.autoReset=false;gl.info.reset();

@@ -24,7 +24,7 @@ export function CinematicHeading({
     if (!animate) return;
     const mm = gsap.matchMedia();
     mm.add(
-      "(prefers-reduced-motion: no-preference)",
+      "(pointer: fine) and (prefers-reduced-motion: no-preference)",
       () => {
         const words =
           ref.current!.querySelectorAll<HTMLElement>(".cinematic-word");
@@ -56,6 +56,16 @@ export function CinematicHeading({
       },
       ref,
     );
+    mm.add("(pointer: coarse) and (prefers-reduced-motion: no-preference)", () => {
+      const heading = ref.current!;
+      gsap.from(heading, {
+        opacity: 0.65,
+        y: 8,
+        duration: 0.28,
+        ease: "power2.out",
+        scrollTrigger: { trigger: heading, start: "top 95%", once: true },
+      });
+    }, ref);
     return () => mm.revert();
   }, [animate]);
   const words = (text: string) =>

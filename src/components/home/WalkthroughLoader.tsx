@@ -31,7 +31,7 @@ export function WalkthroughLoader({
 
   useEffect(() => {
     if (!ready) return;
-    const timer = window.setTimeout(() => setShowReady(true), Math.max(0, 1000 - (Date.now() - started.current)));
+    const timer = window.setTimeout(() => setShowReady(true), Math.max(0, 3000 - (Date.now() - started.current)));
     return () => window.clearTimeout(timer);
   }, [ready]);
 

@@ -7,10 +7,14 @@ export type ResidenceLibrary = Record<"sofa"|"chair"|"plant"|"accent"|"tree"|"di
 const keys=["sofa","chair","plant","accent","tree","dining"] as const;
 const models=["sofa","mid_century_lounge_chair","potted_plant_01","potted_plant_04","island_tree_02","dining_chair_02"];
 const urls=models.map(name=>`/media/residence-realism/${name}/scene.gltf`);
+// Keep the close-up seating and accent detailed. Repeated chairs and foliage
+// cost more to render across the house, so keep their smaller meshes.
+const detailedTouchModels = new Set(["sofa", "mid_century_lounge_chair", "potted_plant_04"]);
+const lightweightUrls=models.map(name=>`/media/residence-realism/${name}${detailedTouchModels.has(name)?"":"-lite"}/scene.gltf`);
 
 /** Authored geometry and baked material occlusion, reused across the same house. */
-export function useResidenceAssets() {
-  const loaded=useGLTF(urls);
+export function useResidenceAssets(lightweight: boolean) {
+  const loaded=useGLTF(lightweight ? lightweightUrls : urls);
   return useMemo(()=>{
     const owned=new Set<Material>();
     const library={} as ResidenceLibrary;
@@ -25,6 +29,7 @@ export function useResidenceAssets() {
           if(clones.has(source))return clones.get(source)!;
           const material=source.clone();clones.set(source,material);owned.add(material);
           if(material instanceof MeshStandardMaterial) {
+            if(lightweight && material.normalMap) material.normalScale.multiplyScalar(0.7);
             material.envMapIntensity=.65;
             // Authored foliage uses opacity maps. Cutouts write depth and retain
             // leaf silhouettes when many copies share one static batch.
@@ -51,5 +56,5 @@ export function useResidenceAssets() {
       library[keys[index]]={object,size};
     });
     return {library,dispose:()=>owned.forEach(material=>material.dispose())};
-  },[loaded]);
+  },[loaded,lightweight]);
 }

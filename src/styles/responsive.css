@@ -13,6 +13,9 @@
     position: relative;
     padding-top: 60px;
   }
+}
+
+@media (max-height: 650px), (pointer: coarse) {
   .interior-sequence {
     height: auto;
     min-height: 0;

@@ -5,6 +5,8 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { scrollToSection, sectionId, sectionScrollPosition } from "./anchors";
 
 gsap.registerPlugin(ScrollTrigger);
+// A phone's address bar changes the viewport height during ordinary swipes.
+ScrollTrigger.config({ ignoreMobileResize: true });
 export function ScrollEngine() {
   const { pathname, hash } = useLocation();
   useEffect(() => {

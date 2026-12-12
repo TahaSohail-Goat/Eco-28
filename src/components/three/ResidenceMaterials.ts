@@ -7,10 +7,18 @@ export const residenceTextureUrls=[
   ...["limestone","oak","linen","grass"].flatMap(name=>["color","normal","roughness"].map(channel=>`/media/residence-realism/${name}-${channel}.webp`)),
   "/media/hero-study/plastered_wall_04.jpg",
 ];
+export const lightweightResidenceTextureUrls = residenceTextureUrls.map(url => {
+  const filename = url.slice(url.lastIndexOf("/") + 1);
+  // Keep full detail on the timber, stone and fabric that fill the camera.
+  // Roughness and the landscape can use smaller maps without losing that detail.
+  return /^(limestone|oak|linen)-(color|normal)\.webp$/.test(filename)
+    ? url
+    : `/media/residence-realism/lite/${filename}`;
+});
 export type ResidencePalette=Record<string,Material>;
 
 /** The maps tile in metres through geometry UVs, rather than stretching per object. */
-export function residenceMaterials(maps:Texture[],anisotropy:number) {
+export function residenceMaterials(maps:Texture[],anisotropy:number,softDetail=false) {
   const owned:Texture[]=[];
   const map=(i:number,repeat=1,color=false)=>{
     const t=maps[i].clone();t.wrapS=t.wrapT=RepeatWrapping;t.repeat.set(repeat,repeat);
@@ -53,5 +61,13 @@ export function residenceMaterials(maps:Texture[],anisotropy:number) {
   c.strokeStyle="#e9dfc9";c.lineWidth=3;c.beginPath();c.moveTo(66,400);c.bezierCurveTo(460,300,130,60,414,76);c.stroke();
   const art=new CanvasTexture(canvas);art.colorSpace=SRGBColorSpace;owned.push(art);
   materials.art=new MeshStandardMaterial({map:art,roughness:1});
+  if (softDetail) {
+    for (const material of Object.values(materials)) {
+      if (!(material instanceof MeshStandardMaterial)) continue;
+      // Fine lighting detail can look harsh on small screens during camera motion.
+      if (material.normalMap) material.normalScale.multiplyScalar(0.65);
+      if (material.bumpMap) material.bumpScale *= 0.65;
+    }
+  }
   return {materials,dispose:()=>{Object.values(materials).forEach(m=>m.dispose());owned.forEach(t=>t.dispose());}};
 }

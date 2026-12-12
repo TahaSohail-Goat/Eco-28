@@ -36,7 +36,7 @@ export function InteriorSequence() {
   useLayoutEffect(() => {
     const mm = gsap.matchMedia();
     mm.add(
-      "(min-width: 768px) and (min-height: 651px) and (prefers-reduced-motion: no-preference)",
+      "(min-width: 768px) and (min-height: 651px) and (pointer: fine) and (prefers-reduced-motion: no-preference)",
       () => {
         const frames = gsap.utils.toArray<HTMLElement>(
           ".interior-slide",

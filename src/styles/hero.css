@@ -3,6 +3,27 @@
   height: 100svh;
   background: var(--charcoal);
 }
+.hero-viewport {
+  position: relative;
+  height: 100%;
+}
+.hero-sequence[data-touch-playback="true"][data-static="false"] {
+  height: var(--tour-height-wide);
+}
+.hero-sequence[data-touch-playback="true"][data-static="false"] .hero-viewport {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: clip;
+}
+@media (max-width: 767px) {
+  .hero-sequence[data-touch-playback="true"][data-static="false"] {
+    height: var(--tour-height-narrow);
+  }
+}
+.hero-sequence[data-static="true"] .hero-viewport {
+  height: auto;
+}
 .hero-sequence .hero-stage {
   position: absolute;
   inset: 0;
@@ -23,6 +44,7 @@
 }
 .hero-walkthrough.is-ready { opacity: 1; }
 .hero-walkthrough canvas { display: block; }
+.hero-walkthrough .residence-tour-canvas { width: 100%; height: 100%; object-fit: cover; }
 .hero-poster {
   position: absolute;
   inset: 0;

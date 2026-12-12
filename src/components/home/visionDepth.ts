@@ -8,7 +8,8 @@ export function addVisionDepth(
     start,
     duration,
     immersive,
-  }: { start: number; duration: number; immersive: boolean },
+    lightweight = false,
+  }: { start: number; duration: number; immersive: boolean; lightweight?: boolean },
   three: {
     progress: { current: number };
     redraw: { current: (() => void) | null };
@@ -31,6 +32,24 @@ export function addVisionDepth(
   const paths = drawing.querySelectorAll(".vision-drafting-line");
   const at = (phase: number) => start + duration * phase;
   const span = (phase: number) => duration * phase;
+
+  if (lightweight) {
+    // Full-screen clip-path animation can force expensive repaints on phones.
+    // Move the panel as a single layer and reveal its content with opacity.
+    gsap.set(panel, { yPercent: 100, clipPath: "none" });
+    gsap.set(stage, { y: 24 });
+    gsap.set([kicker, copy, photo], { opacity: 0, y: 16 });
+    gsap.set(heading, { yPercent: 40, opacity: 0 });
+    gsap.set(mask, { clipPath: "none" });
+    timeline
+      .to(panel, { yPercent: 0, duration: span(0.45), ease: "power2.out" }, at(0))
+      .to(stage, { y: 0, duration: span(0.55), ease: "power2.out" }, at(0.12))
+      .to(kicker, { opacity: 1, y: 0, duration: span(0.2) }, at(0.2))
+      .to(heading, { opacity: 1, yPercent: 0, duration: span(0.3), stagger: span(0.05) }, at(0.25))
+      .to(photo, { opacity: 1, y: 0, duration: span(0.3) }, at(0.35))
+      .to(copy, { opacity: 1, y: 0, duration: span(0.3) }, at(0.5));
+    return;
+  }
 
   gsap.set(panel, { clipPath: "inset(100% 0% 0% 0%)" });
   gsap.set(stage, {
